@@ -8,12 +8,19 @@
 
   // Carica i dati da window.SOULSTICE_DATA (o variabili globali)
   const data = window.SOULSTICE_DATA || window;
-  const TICKETS_URL = data.TICKETS_URL || '';
+  let TICKETS_URL = data.TICKETS_URL || '';
   const SOUNDCLOUD_URL = data.SOUNDCLOUD_URL || '';
-  const NEXT = data.NEXT || [];
-  const EVENTS = data.EVENTS || [];
+  let NEXT = data.NEXT || [];
+  let EVENTS = data.EVENTS || [];
   const EPS = data.EPS || [];
   const ARTISTS = data.ARTISTS || [];
+
+  // Partizionamento automatico in tempo reale (passati vs futuri)
+  if (typeof data.partitionEvents === 'function' && Array.isArray(data.EVENTS_DATA)) {
+    const partitioned = data.partitionEvents(data.EVENTS_DATA);
+    NEXT = partitioned.next;
+    EVENTS = partitioned.past;
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     initHeroVideo();
@@ -79,13 +86,15 @@
   function initTicketsButton() {
     const buyTicketsBtn = document.getElementById('buy-tickets-btn');
     if (buyTicketsBtn) {
-      // TODO: Collegare il pulsante "Buy tickets" al link della biglietteria esterna o interna
-      if (TICKETS_URL && TICKETS_URL.startsWith('http')) {
-        buyTicketsBtn.href = TICKETS_URL;
+      // Biglietteria dinamica: punta al primo evento futuro con biglietti attivi, oppure a TICKETS_URL
+      const activeUpcoming = NEXT.find(e => e.on !== false && e.url);
+      const targetUrl = activeUpcoming ? activeUpcoming.url : (TICKETS_URL && TICKETS_URL.startsWith('http') ? TICKETS_URL : '#next');
+      if (targetUrl.startsWith('http')) {
+        buyTicketsBtn.href = targetUrl;
         buyTicketsBtn.target = '_blank';
         buyTicketsBtn.rel = 'noopener noreferrer';
       } else {
-        buyTicketsBtn.href = '#next';
+        buyTicketsBtn.href = targetUrl;
       }
     }
 
@@ -168,6 +177,15 @@
   function renderNextEvents() {
     const container = document.getElementById('next-grid');
     if (!container) return;
+
+    if (NEXT.length === 0) {
+      container.innerHTML = `
+        <div class="events-empty-state" style="grid-column: 1 / -1; padding: 48px 0; color: #888; font-family: var(--font-mono, monospace); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase;">
+          NEW DATES ANNOUNCING SOON — STAY TUNED
+        </div>
+      `;
+      return;
+    }
 
     container.innerHTML = NEXT.map((item, index) => {
       const isSoldOut = !item.on;
@@ -408,13 +426,14 @@
 
       titleEl.textContent = eventData.t;
 
-      const dateStr = eventData.d || eventData.s || '';
+      const dateStr = eventData.s || eventData.d || '';
       const locStr = eventData.v ? `• ${eventData.v}` : '';
       metaEl.textContent = `${dateStr} ${locStr}`.trim();
 
       if (actionsEl) {
         if (eventData.url) {
-          actionsEl.innerHTML = `<a href="${escapeHtml(eventData.url)}" target="_blank" rel="noopener noreferrer" class="btn-event-link">INFO & TICKETS ↗</a>`;
+          const actionText = eventData.on ? 'INFO & TICKETS ↗' : 'EVENT INFO ↗';
+          actionsEl.innerHTML = `<a href="${escapeHtml(eventData.url)}" target="_blank" rel="noopener noreferrer" class="btn-event-link">${actionText}</a>`;
           actionsEl.style.display = 'block';
         } else {
           actionsEl.innerHTML = '';
