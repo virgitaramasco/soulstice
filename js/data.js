@@ -3,6 +3,9 @@
  * Swiss International Design / Dekmantel style
  */
 
+// Biglietteria TicketSMS Maka Loft (O.BEE, HIVER, FERRARI b2b SARAH)
+const MAKA_TICKETS_URL = "https://www.ticketsms.it/event/Obee-Hiver-Ferrari-B2b-Sarah-Milano-Maka-Loft-X-Bar-Studios-11-12-2026";
+
 // Biglietteria Xceed Gate Milano (Ryan Elliott & Saoirse)
 const GATE_TICKETS_URL = "https://xceed.me/en/milano/event/soulstice-ryan-elliot-saoirse/246847/channel/gate-milano";
 
@@ -39,12 +42,22 @@ const CONTACT_EMAIL = "info@soulstice.it";
  */
 const EVENTS_DATA = [
   {
+    date: "2026-12-11",
+    d: "11 DEC",
+    s: "11 DEC 2026",
+    t: "SOULSTICE — O.BEE, HIVER, FERRARI b2b SARAH",
+    v: "MAKA LOFT, MILANO",
+    on: true,
+    img: "assets/img/events/soulstice-maka.png",
+    url: MAKA_TICKETS_URL
+  },
+  {
     date: "2026-11-20",
     d: "20 NOV",
     s: "20 NOV 2026",
     t: "SOULSTICE — RYAN ELLIOTT & SAOIRSE",
     v: "GATE MILANO",
-    on: true,
+    on: false,
     img: "assets/img/events/639281115475728058.jpeg",
     url: GATE_TICKETS_URL
   },
@@ -173,7 +186,7 @@ function parseEventDate(item) {
   const str = item.s || item.d || '';
   const months = {
     JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5,
-    JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11
+    JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11, DIC: 11
   };
   const parts = str.trim().split(/\s+/);
   if (parts.length >= 2) {
@@ -353,6 +366,7 @@ const ARTISTS = [
 const SOULSTICE_DATA = {
   TICKETS_URL,
   GATE_TICKETS_URL,
+  MAKA_TICKETS_URL,
   SOUNDCLOUD_URL,
   SPOTIFY_URL,
   INSTAGRAM_URL,
@@ -375,6 +389,7 @@ if (typeof window !== 'undefined') {
   window.ARTISTS = ARTISTS;
   window.TICKETS_URL = TICKETS_URL;
   window.GATE_TICKETS_URL = GATE_TICKETS_URL;
+  window.MAKA_TICKETS_URL = MAKA_TICKETS_URL;
   window.SOUNDCLOUD_URL = SOUNDCLOUD_URL;
   window.SPOTIFY_URL = SPOTIFY_URL;
   window.parseEventDate = parseEventDate;
