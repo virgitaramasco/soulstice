@@ -235,7 +235,7 @@
           <div class="card-caption">
             <div class="card-date">${escapeHtml(item.s)}</div>
             <div class="card-title">${escapeHtml(item.t)}</div>
-            <div class="card-location">${escapeHtml(item.v || 'MILAN')}</div>
+            <div class="card-location">${escapeHtml(item.v || 'MILANO')}</div>
           </div>
         </button>
       `;
