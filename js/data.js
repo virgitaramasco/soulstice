@@ -244,6 +244,14 @@ const TICKETS_URL = primaryUpcoming ? primaryUpcoming.url : GATE_TICKETS_URL;
  */
 const EPS = [
   {
+    n: "010",
+    t: "SOULCAST #010 — CARLOALBERTO",
+    a: "CARLOALBERTO",
+    l: "55:08",
+    u: "https://soundcloud.com/soulstice-247506189/soulcast-010-carloalberto",
+    img: "assets/img/podcast/soulcast10.png"
+  },
+  {
     n: "009",
     t: "SOULCAST #009 — DIRTY CHANNELS",
     a: "DIRTY CHANNELS",
