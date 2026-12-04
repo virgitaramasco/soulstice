@@ -51,6 +51,7 @@
       <a href="#next" class="nav-link">Next events</a>
       <a href="#events" class="nav-link">Events</a>
       <a href="#podcast" class="nav-link">Podcast</a>
+      <a href="#gallery" class="nav-link">Gallery</a>
       <!-- <a href="#artists" class="nav-link">Soul Artists</a> -->
     </nav>
 
@@ -120,6 +121,26 @@
       </div>
     </section>
 
+    <!-- 6. GALLERY (White Background, Full-Bleed Edge-to-Edge Horizontal Scroll + See More Grid) -->
+    <section id="gallery" class="section-light section-gallery">
+      <div class="section-header">
+        <h2 class="section-title">GALLERY</h2>
+        <div class="gallery-header-right">
+          <span class="section-meta" id="gallery-count">ARCHIVE</span>
+          <div class="gallery-nav-controls" id="gallery-nav-controls" aria-label="Scroll gallery">
+            <button type="button" class="gallery-scroll-btn" id="gallery-scroll-prev" aria-label="Scroll left">←</button>
+            <button type="button" class="gallery-scroll-btn" id="gallery-scroll-next" aria-label="Scroll right">→</button>
+          </div>
+        </div>
+      </div>
+      <div class="gallery-strip" id="gallery-track" aria-label="Soulstice photo gallery">
+        <!-- Rendered by js/main.js -->
+      </div>
+      <div class="section-footer">
+        <button type="button" class="btn-more" id="gallery-toggle-btn" aria-expanded="false">SEE MORE</button>
+      </div>
+    </section>
+
     <!-- 6. SOUL ARTISTS (Temporaneamente nascosta per messa online)
     <section id="artists" class="section-light">
       <div class="section-header">
@@ -183,6 +204,26 @@
       <h3 class="event-dialog-title" id="event-dialog-title"></h3>
       <div class="event-dialog-meta" id="event-dialog-meta"></div>
       <div class="event-dialog-actions" id="event-dialog-actions"></div>
+    </div>
+  </dialog>
+
+  <!-- Gallery Fullscreen Lightbox -->
+  <dialog id="gallery-lightbox" class="gallery-lightbox" aria-label="Fullscreen photo viewer">
+    <div class="lightbox-topbar">
+      <div class="lightbox-meta">
+        <span class="lightbox-counter" id="lightbox-counter">001 / 201</span>
+        <span class="lightbox-venue" id="lightbox-venue"></span>
+      </div>
+      <button type="button" class="lightbox-close-btn" id="lightbox-close" aria-label="Close fullscreen view">×</button>
+    </div>
+
+    <div class="lightbox-stage" id="lightbox-stage">
+      <button type="button" class="lightbox-nav-btn lightbox-prev" id="lightbox-prev" aria-label="Previous photo">←</button>
+      <div class="lightbox-img-wrap" id="lightbox-img-wrap">
+        <div class="lightbox-loader" id="lightbox-loader" aria-hidden="true"></div>
+        <img id="lightbox-img" src="" alt="" decoding="async">
+      </div>
+      <button type="button" class="lightbox-nav-btn lightbox-next" id="lightbox-next" aria-label="Next photo">→</button>
     </div>
   </dialog>
 

@@ -14,6 +14,7 @@
   let EVENTS = data.EVENTS || [];
   const EPS = data.EPS || [];
   const ARTISTS = data.ARTISTS || [];
+  const GALLERY = data.GALLERY || [];
 
   // Partizionamento automatico in tempo reale (passati vs futuri)
   if (typeof data.partitionEvents === 'function' && Array.isArray(data.EVENTS_DATA)) {
@@ -30,8 +31,10 @@
     renderNextEvents();
     renderPastEvents();
     renderPodcasts();
+    renderGallery();
     renderArtists();
     initEventDialog();
+    initGalleryLightbox();
     initArtistDialog();
     initNewsletter();
     initScrollAnimations();
@@ -317,6 +320,308 @@
         .catch(() => {
           // Fallback silenzioso sul riquadro grigio segnaposto
         });
+    });
+  }
+
+  /* ==========================================================================
+     4B. GALLERY SECTION (Full-Bleed Horizontal Scroll + See More Grid)
+     ========================================================================== */
+
+  let galleryJustDragged = false;
+
+  function renderGallery() {
+    const section = document.getElementById('gallery');
+    const track = document.getElementById('gallery-track');
+    const toggleBtn = document.getElementById('gallery-toggle-btn');
+    const countEl = document.getElementById('gallery-count');
+    const prevBtn = document.getElementById('gallery-scroll-prev');
+    const nextBtn = document.getElementById('gallery-scroll-next');
+
+    if (!section || !track || GALLERY.length === 0) return;
+
+    const INITIAL_STRIP_COUNT = 24;
+    let extraRendered = false;
+
+    if (countEl) {
+      countEl.textContent = `${GALLERY.length} PHOTOS`;
+    }
+
+    function buildItemsMarkup(startIndex, endIndex, isExtra) {
+      const slice = GALLERY.slice(startIndex, endIndex);
+      return slice.map((item, offset) => {
+        const index = startIndex + offset;
+        const extraClass = isExtra ? ' is-gallery-extra' : '';
+        const loadingAttr = index < 6 ? 'eager' : 'lazy';
+        const ratio = item.r || 0.75;
+        return `
+          <button type="button" class="gallery-item${extraClass}" data-index="${index}" style="--ratio:${ratio}" aria-label="Open photo ${index + 1} of ${GALLERY.length}: ${escapeHtml(item.v)}">
+            <img src="${item.t}" alt="Soulstice — ${escapeHtml(item.v)}" loading="${loadingAttr}" decoding="async">
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Render iniziale leggero per lo scroll orizzontale
+    track.innerHTML = buildItemsMarkup(0, Math.min(INITIAL_STRIP_COUNT, GALLERY.length), false);
+
+    // Controlli freccia desktop per scroll orizzontale
+    function updateScrollButtons() {
+      if (!prevBtn || !nextBtn) return;
+      const isExpanded = track.classList.contains('is-expanded');
+      if (isExpanded) return;
+      prevBtn.disabled = track.scrollLeft <= 2;
+      nextBtn.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+    }
+
+    if (prevBtn && nextBtn) {
+      prevBtn.addEventListener('click', () => {
+        const step = Math.max(300, Math.round(track.clientWidth * 0.75));
+        track.scrollBy({ left: -step, behavior: 'smooth' });
+      });
+
+      nextBtn.addEventListener('click', () => {
+        const step = Math.max(300, Math.round(track.clientWidth * 0.75));
+        track.scrollBy({ left: step, behavior: 'smooth' });
+      });
+
+      track.addEventListener('scroll', updateScrollButtons, { passive: true });
+      window.addEventListener('resize', updateScrollButtons, { passive: true });
+      requestAnimationFrame(updateScrollButtons);
+    }
+
+    // Drag-to-scroll fluido su desktop (senza interferire con il click per il lightbox)
+    let isPointerDown = false;
+    let startX = 0;
+    let startScrollLeft = 0;
+
+    track.addEventListener('mousedown', (e) => {
+      if (track.classList.contains('is-expanded') || e.button !== 0) return;
+      isPointerDown = true;
+      galleryJustDragged = false;
+      startX = e.pageX;
+      startScrollLeft = track.scrollLeft;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPointerDown) return;
+      const dx = e.pageX - startX;
+      if (Math.abs(dx) > 6) {
+        galleryJustDragged = true;
+        track.classList.add('is-dragging');
+        track.scrollLeft = startScrollLeft - dx;
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      track.classList.remove('is-dragging');
+      if (galleryJustDragged) {
+        setTimeout(() => {
+          galleryJustDragged = false;
+        }, 80);
+      }
+    });
+
+    // Pulsante SEE MORE / SEE LESS per visualizzare tutte le immagini disponibili
+    if (toggleBtn) {
+      if (GALLERY.length <= 4) {
+        toggleBtn.style.display = 'none';
+      } else {
+        toggleBtn.addEventListener('click', () => {
+          const willExpand = !track.classList.contains('is-expanded');
+
+          if (willExpand && !extraRendered && GALLERY.length > INITIAL_STRIP_COUNT) {
+            track.insertAdjacentHTML(
+              'beforeend',
+              buildItemsMarkup(INITIAL_STRIP_COUNT, GALLERY.length, true)
+            );
+            extraRendered = true;
+          }
+
+          track.classList.toggle('is-expanded', willExpand);
+          section.classList.toggle('is-expanded', willExpand);
+          toggleBtn.textContent = willExpand ? 'SEE LESS' : 'SEE MORE';
+          toggleBtn.setAttribute('aria-expanded', String(willExpand));
+
+          if (!willExpand) {
+            track.scrollLeft = 0;
+            requestAnimationFrame(updateScrollButtons);
+            const rect = section.getBoundingClientRect();
+            if (rect.top < 0) {
+              section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+        });
+      }
+    }
+  }
+
+  /* ==========================================================================
+     4C. GALLERY FULLSCREEN LIGHTBOX (Navigation, Keyboard & Touch Swipe)
+     ========================================================================== */
+
+  function initGalleryLightbox() {
+    const dialog = document.getElementById('gallery-lightbox');
+    const closeBtn = document.getElementById('lightbox-close');
+    const prevBtn = document.getElementById('lightbox-prev');
+    const nextBtn = document.getElementById('lightbox-next');
+    const imgEl = document.getElementById('lightbox-img');
+    const loaderEl = document.getElementById('lightbox-loader');
+    const counterEl = document.getElementById('lightbox-counter');
+    const venueEl = document.getElementById('lightbox-venue');
+    const stageEl = document.getElementById('lightbox-stage');
+    const imgWrapEl = document.getElementById('lightbox-img-wrap');
+    const track = document.getElementById('gallery-track');
+
+    if (!dialog || !closeBtn || !imgEl || GALLERY.length === 0) return;
+
+    let currentIndex = 0;
+    let loadToken = 0;
+
+    function padIndex(n) {
+      const digits = String(GALLERY.length).length;
+      return String(n).padStart(digits, '0');
+    }
+
+    function preloadAdjacent(index) {
+      const total = GALLERY.length;
+      if (total <= 1) return;
+      const nextItem = GALLERY[(index + 1) % total];
+      const prevItem = GALLERY[(index - 1 + total) % total];
+      if (nextItem && nextItem.f) {
+        const preNext = new Image();
+        preNext.src = nextItem.f;
+      }
+      if (prevItem && prevItem.f) {
+        const prePrev = new Image();
+        prePrev.src = prevItem.f;
+      }
+    }
+
+    function showPhoto(index) {
+      const total = GALLERY.length;
+      currentIndex = ((index % total) + total) % total;
+      const item = GALLERY[currentIndex];
+      if (!item) return;
+
+      if (counterEl) {
+        counterEl.textContent = `${padIndex(currentIndex + 1)} / ${padIndex(total)}`;
+      }
+      if (venueEl) {
+        venueEl.textContent = item.v || '';
+      }
+
+      const token = ++loadToken;
+      imgEl.classList.add('is-loading');
+      if (loaderEl) loaderEl.classList.add('is-active');
+
+      const loaderImg = new Image();
+      loaderImg.onload = () => {
+        if (token !== loadToken) return;
+        imgEl.src = item.f;
+        imgEl.alt = `Soulstice — ${item.v || 'Gallery'} (${currentIndex + 1}/${total})`;
+        imgEl.classList.remove('is-loading');
+        if (loaderEl) loaderEl.classList.remove('is-active');
+      };
+      loaderImg.onerror = () => {
+        if (token !== loadToken) return;
+        imgEl.src = item.t;
+        imgEl.classList.remove('is-loading');
+        if (loaderEl) loaderEl.classList.remove('is-active');
+      };
+      loaderImg.src = item.f;
+
+      preloadAdjacent(currentIndex);
+    }
+
+    function openLightbox(index) {
+      document.body.style.overflow = 'hidden';
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+      showPhoto(index);
+    }
+
+    function closeLightbox() {
+      if (dialog.open) {
+        dialog.close();
+      }
+    }
+
+    // Click su una foto della gallery
+    if (track) {
+      track.addEventListener('click', (e) => {
+        if (galleryJustDragged) return;
+        const itemBtn = e.target.closest('.gallery-item');
+        if (itemBtn && itemBtn.dataset.index !== undefined) {
+          openLightbox(parseInt(itemBtn.dataset.index, 10));
+        }
+      });
+    }
+
+    // Navigazione con pulsanti
+    if (prevBtn) {
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showPhoto(currentIndex - 1);
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showPhoto(currentIndex + 1);
+      });
+    }
+
+    closeBtn.addEventListener('click', closeLightbox);
+
+    // Chiusura cliccando sullo sfondo nero attorno alla foto
+    if (stageEl) {
+      stageEl.addEventListener('click', (e) => {
+        if (e.target === stageEl || e.target === imgWrapEl) {
+          closeLightbox();
+        }
+      });
+    }
+
+    // Navigazione tastiera (Frecce + Esc nativo)
+    dialog.addEventListener('keydown', (e) => {
+      if (!dialog.open) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        showPhoto(currentIndex + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        showPhoto(currentIndex - 1);
+      }
+    });
+
+    // Swipe touch mobile
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    if (stageEl) {
+      stageEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      stageEl.addEventListener('touchend', (e) => {
+        if (e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          if (dx < 0) showPhoto(currentIndex + 1);
+          else showPhoto(currentIndex - 1);
+        }
+      }, { passive: true });
+    }
+
+    dialog.addEventListener('close', () => {
+      document.body.style.overflow = '';
     });
   }
 
